@@ -7,4 +7,22 @@
 # For more details, see
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
-# Add any project specific keep options here:
+# React Native TurboModules & Codegen JNI bindings
+-keep,allowobfuscation @interface com.facebook.proguard.annotations.DoNotStrip
+-keep @com.facebook.proguard.annotations.DoNotStrip class *
+-keepclassmembers class * {
+    @com.facebook.proguard.annotations.DoNotStrip *;
+}
+
+# Local P2P TurboModule & Fabric ViewManager
+-keep class com.assignmentapp.p2p.** { *; }
+-keep class com.facebook.react.viewmanagers.LocalPeerVideoViewManagerInterface { *; }
+-keep class com.facebook.react.viewmanagers.LocalPeerVideoViewManagerDelegate { *; }
+
+# WebRTC native JNI callbacks & video/audio classes
+-keep class org.webrtc.** { *; }
+-dontwarn org.webrtc.**
+
+# Java-WebSocket optional SLF4J logger
+-keep class org.java_websocket.** { *; }
+-dontwarn org.slf4j.**

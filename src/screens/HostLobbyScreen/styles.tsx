@@ -1,0 +1,153 @@
+import { StyleSheet } from 'react-native';
+import { Colors, FontSizes, Radii, Spacing } from '../../theme';
+
+export const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  content: {
+    padding: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
+  },
+  card: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: Radii.lg,
+    padding: Spacing.lg,
+    marginBottom: Spacing.lg,
+  },
+  cardHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.md,
+  },
+  cardTitle: {
+    color: Colors.textPrimary,
+    fontSize: FontSizes.lg,
+    fontWeight: '700',
+  },
+  detailRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.border,
+  },
+  detailLabel: {
+    color: Colors.textSecondary,
+    fontSize: FontSizes.sm,
+  },
+  detailValue: {
+    color: Colors.textPrimary,
+    fontSize: FontSizes.md,
+    fontWeight: '700',
+  },
+  roomCodeBox: {
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.accent,
+    borderRadius: Radii.md,
+    padding: Spacing.md,
+    marginTop: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  roomLabel: {
+    color: Colors.textSecondary,
+    fontSize: FontSizes.xs,
+    textTransform: 'uppercase',
+    letterSpacing: 0.8,
+  },
+  roomValue: {
+    color: Colors.accent,
+    fontSize: FontSizes.xl,
+    fontWeight: '800',
+    letterSpacing: 1.5,
+    marginTop: 2,
+  },
+  secondaryButton: {
+    backgroundColor: Colors.surfaceHighlight,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: Radii.sm,
+  },
+  secondaryButtonDisabled: {
+    opacity: 0.45,
+  },
+  secondaryButtonText: {
+    color: Colors.textPrimary,
+    fontSize: FontSizes.xs,
+    fontWeight: '700',
+  },
+  inputLabel: {
+    color: Colors.textSecondary,
+    fontSize: FontSizes.xs,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.xs,
+  },
+  input: {
+    backgroundColor: Colors.surfaceElevated,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+    borderRadius: Radii.md,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm + 2,
+    color: Colors.textPrimary,
+    fontSize: FontSizes.md,
+  },
+  primaryButton: {
+    backgroundColor: Colors.primary,
+    borderRadius: Radii.md,
+    paddingVertical: Spacing.md + 2,
+    alignItems: 'center',
+    marginTop: Spacing.lg,
+  },
+  dangerButton: {
+    backgroundColor: Colors.danger,
+    borderRadius: Radii.md,
+    paddingVertical: Spacing.md + 2,
+    alignItems: 'center',
+    marginTop: Spacing.lg,
+  },
+  buttonDisabled: {
+    opacity: 0.55,
+  },
+  buttonText: {
+    color: Colors.white,
+    fontSize: FontSizes.md,
+    fontWeight: '700',
+  },
+  helperText: {
+    color: Colors.textSecondary,
+    fontSize: FontSizes.xs,
+    lineHeight: 18,
+    marginTop: Spacing.md,
+  },
+  peerBox: {
+    backgroundColor: Colors.surfaceElevated,
+    borderRadius: Radii.md,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Colors.borderLight,
+  },
+  peerName: {
+    color: Colors.textPrimary,
+    fontSize: FontSizes.md,
+    fontWeight: '700',
+  },
+  peerMeta: {
+    color: Colors.textSecondary,
+    fontSize: FontSizes.xs,
+    marginTop: 4,
+  },
+});

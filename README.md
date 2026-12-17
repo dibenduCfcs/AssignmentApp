@@ -1,113 +1,167 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# Local Peer-to-Peer Video Calling Application (Android Only)
 
-# Getting Started
+A local-network, serverless peer-to-peer (P2P) video and audio calling application built with **React Native (TypeScript, New Architecture TurboModules & Fabric)** and **Native Android (Kotlin, WebRTC, Android NSD, local WebSocket signaling)**.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+Both devices communicate directly over the same local Wi-Fi network or mobile hotspot without Firebase, Supabase, STUN/TURN servers, or any external cloud backend.
 
-## Step 1: Start Metro
+---
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## 1. Folder Structure
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+```text
+AssignmentApp/
+├── App.tsx                                    # Entry point delegating to src/AppRoot
+├── src/
+│   ├── AppRoot.tsx                            # Root screen renderer
+│   ├── global.service.ts                      # Global state, lifecycle, back handling, and native events
+│   ├── specs/
+│   │   ├── NativeLocalPeerCall.ts             # TurboModule Codegen spec (methods + EventEmitters)
+│   │   └── LocalPeerVideoViewNativeComponent.ts # Fabric Native UI component spec
+│   ├── native/
+│   │   ├── PeerCallBridge.ts                  # Typed wrapper over NativeLocalPeerCall TurboModule
+│   │   └── PeerVideoView.tsx                  # React wrapper for native SurfaceViewRenderer
+│   ├── screens/                               # Every screen uses index.tsx + styles.tsx + *.service.ts
+│   │   ├── ModeSelectionScreen/
+│   │   ├── HostLobbyScreen/
+│   │   ├── ClientDiscoveryScreen/
+│   │   ├── IncomingCallScreen/
+│   │   └── VideoCallScreen/
+│   ├── components/                            # Reusable UI components (CallControlBar, PeerCard, etc.)
+│   ├── hooks/                                 # usePermissions, useAppLifecycle, usePeerCallEvents
+│   ├── utils/                                 # permissions, roomId, validators, formatters, constants
+│   ├── theme/                                 # colors, spacing, radii, typography tokens
+│   └── types/                                 # Shared TypeScript interfaces
+└── android/app/src/main/java/com/assignmentapp/
+    ├── MainApplication.kt                     # Registers LocalPeerCallPackage
+    └── p2p/
+        ├── LocalPeerCallPackage.kt            # BaseReactPackage (TurboModule + ViewManager)
+        ├── LocalPeerCallModule.kt             # TurboModule implementation & state machine
+        ├── SignalingProtocol.kt               # JSON signaling message constructors
+        ├── LocalSignalingServer.kt            # Host WebSocket signaling server (Java-WebSocket)
+        ├── LocalSignalingClient.kt            # Client WebSocket signaling client (Java-WebSocket)
+        ├── NsdDiscoveryManager.kt             # Android NsdManager service registration & discovery
+        ├── LocalNetworkHelper.kt              # Local Wi-Fi/Hotspot IPv4 lookup & NetworkCallback
+        ├── WebRtcCallManager.kt               # WebRTC PeerConnection, Camera2 capturer, AudioFocus
+        ├── PeerVideoSurfaceRegistry.kt        # Shared EglBase & VideoTrack binding registry
+        ├── LocalPeerVideoView.kt              # Native SurfaceViewRenderer container
+        └── LocalPeerVideoViewManager.kt       # Fabric ViewManager for LocalPeerVideoView
+```
 
+---
+
+## 2. Architecture & Signaling Flow
+
+### High-Level Architecture
+
+```text
++-------------------------------------------------------------------+
+|                     React Native (TypeScript)                     |
+|  Screens (index.tsx + styles.tsx + *.service.ts)                  |
+|         |                                        ^                |
+|         v TurboModule Calls                      | Typed Events   |
+|  PeerCallBridge (NativeLocalPeerCall)      PeerVideoView (Fabric) |
++-------------------------------------------------------------------+
+          | JSI / Codegen                          | ViewManager
++-------------------------------------------------------------------+
+|                     Native Android (Kotlin)                       |
+|  LocalPeerCallModule                                              |
+|   ├── LocalSignalingServer / Client (WebSocket over Local TCP)    |
+|   ├── NsdDiscoveryManager (Android NsdManager _p2pcall._tcp)      |
+|   ├── LocalNetworkHelper & NetworkMonitor (ConnectivityManager)   |
+|   └── WebRtcCallManager (PeerConnection + Camera2 + AudioManager) |
+|         └── PeerVideoSurfaceRegistry <---> LocalPeerVideoView     |
++-------------------------------------------------------------------+
+```
+
+### Signaling & Media Sequence
+
+```mermaid
+sequenceDiagram
+    participant Host as Device A (Host)
+    participant NSD as Android NSD (mDNS)
+    participant Client as Device B (Client)
+
+    Host->>Host: startLocalServer(port, roomId)
+    Host->>NSD: Register _p2pcall._tcp (roomId, port, name)
+    Client->>NSD: Discover _p2pcall._tcp
+    NSD-->>Client: Resolved Host IP, Port, Room ID
+    Client->>Host: WebSocket Connect + {type: "join", roomId, deviceName}
+    Host-->>Client: {type: "join_ack", accepted: true}
+
+    Client->>Host: {type: "call_request", callerName, roomId}
+    Host->>Host: Show IncomingCallScreen
+    Host-->>Client: {type: "call_accepted", hostName}
+
+    Client->>Client: Create WebRTC PeerConnection (iceServers = [])
+    Client->>Host: {type: "sdp_offer", sdp}
+    Host->>Host: Create WebRTC PeerConnection + Answer
+    Host-->>Client: {type: "sdp_answer", sdp}
+    Client<<->>Host: Exchange {type: "ice_candidate"} (Host ICE only)
+
+    Note over Host,Client: Direct P2P WebRTC Video & Audio Streams (No Cloud/STUN/TURN)
+
+    Host<<->>Client: {type: "media_state", isMuted, isCameraEnabled}
+    Host->>Client: {type: "call_ended", endedBy}
+    Host->>Host: Dispose WebRTC, Camera2, AudioFocus
+    Client->>Client: Dispose WebRTC, Camera2, AudioFocus
+```
+
+---
+
+## 3. Dependencies Used
+
+### JavaScript / React Native
+- `react` (`19.3.0`) & `react-native` (`0.89.1`) — UI & New Architecture (TurboModules + Fabric)
+- `react-native-safe-area-context` (`^5.5.2`) — Safe area insets
+
+### Native Android (Kotlin / Gradle)
+- `io.getstream:stream-webrtc-android:1.3.10` — Android WebRTC stack (`PeerConnectionFactory`, `Camera2Enumerator`, `JavaAudioDeviceModule`, `SurfaceViewRenderer`, `EglBase`)
+- `org.java-websocket:Java-WebSocket:1.6.0` — Lightweight embedded `WebSocketServer` (Host) and `WebSocketClient` (Client) over local TCP
+- Android SDK `NsdManager`, `ConnectivityManager`, `AudioManager` — Local service discovery, network monitoring, and voice communication audio routing
+
+---
+
+## 4. Setup & Running Instructions (Android)
+
+### Prerequisites
+- Node.js `>= 22.11.0`
+- JDK 17
+- Android SDK (API 35/36/37) & two physical Android devices (`minSdk 24`) connected on the **same Wi-Fi network or mobile hotspot**
+
+### Install & Run
 ```sh
-# Using npm
+npm install
 npm start
-
-# OR using Yarn
-yarn start
 ```
-
-## Step 2: Build and run your app
-
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
-
-### Android
-
+In another terminal:
 ```sh
-# Using npm
 npm run android
-
-# OR using Yarn
-yarn android
 ```
 
-### iOS
-
-New apps use Swift Package Manager (SPM) for iOS dependencies. `init` sets this up for you, so you do not need CocoaPods or `pod install`.
-
+### Build Test APK
 ```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
+cd android
+./gradlew assembleDebug
 ```
+The generated APK will be at:
+`android/app/build/outputs/apk/debug/app-debug.apk`
 
-When you add or remove a native library, the next iOS build picks up the change. To refresh the Swift Package Manager setup by hand, run:
+---
 
-```sh
-npx react-native spm update
-```
+## 5. Connection Handling & Lifecycle Management
 
-If `init` printed a warning that the Swift Package Manager setup failed, run this command in the project folder, then try again:
+- **Room Validation & Single-Peer Guard**: Host validates `roomId` on the `join` handshake and rejects mismatched Room IDs or concurrent second clients.
+- **Unexpected Disconnections & Reconnection**: Both WebSocket endpoints run a 10-second heartbeat (`connectionLostTimeout = 10`). On unexpected socket loss on the Client, `LocalPeerCallModule` automatically attempts up to 3 bounded reconnects (2s, 4s, 6s backoff) and exposes a manual **Reconnect** trigger.
+- **Network Monitoring**: `NetworkMonitor` uses `ConnectivityManager.registerNetworkCallback` (without requiring internet validation, since local hotspots may have no internet) to tear down stalled calls on Wi-Fi drop and trigger reconnection when the local interface returns.
+- **App Background / Foreground**: `useAppLifecycle` and `LifecycleEventListener` notify `WebRtcCallManager` to pause camera capture in the background and restart capture on foreground without leaking camera hardware.
+- **Permissions & Audio Interruptions**: `usePermissions` handles `CAMERA` and `RECORD_AUDIO` denials, opens Android Settings on permanent denial, and re-checks on app resume. `WebRtcCallManager` requests `AudioFocusRequest` (`USAGE_VOICE_COMMUNICATION`) and automatically mutes mic capture on transient audio focus loss (e.g., incoming GSM call).
+- **Resource & Listener Cleanup**: `usePeerCallEvents` registers all native `EventEmitter` subscriptions once and removes them on unmount. Ending a call or destroying the host activity idempotently disposes `CameraVideoCapturer`, `SurfaceTextureHelper`, `VideoSource`, `AudioSource`, `PeerConnection`, `AudioManager` focus/mode, `NsdManager`, and WebSocket sockets.
 
-```sh
-npx react-native spm add --deintegrate
-```
+---
 
-#### Using CocoaPods instead
+## 6. Known Limitations & Architectural Notes
 
-To create a new app with CocoaPods, add `--skip-spm` to the `init` command:
-
-```sh
-npx @react-native-community/cli@latest init MyApp --skip-spm
-```
-
-To switch an existing app from Swift Package Manager to CocoaPods, run:
-
-```sh
-npx react-native spm deinit
-bundle install
-cd ios && bundle exec pod install
-```
-
-With CocoaPods, run `bundle exec pod install` again each time you update your native dependencies. For more information, see the [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+1. **No STUN / TURN Servers (By Design)**: `RTCConfiguration` uses an empty `iceServers` list (`host` ICE candidates only). Both devices must be reachable on the same local subnet without router client-isolation (AP isolation).
+2. **Android NSD / mDNS on Mobile Hotspots**: Some Android OEMs or public Wi-Fi routers restrict multicast mDNS packets required by `NsdManager`. Manual **Host IP + Port + Room ID** entry is built into `ClientDiscoveryScreen` as a reliable fallback.
+3. **Background Camera Restriction**: Per Android OS privacy rules, camera capture pauses when the app moves to the background and resumes when returning to the foreground.
+4. **Android Only**: iOS native modules are intentionally omitted per assignment scope (`Android Only`).

@@ -3,11 +3,13 @@
   "version": "0.0.1",
   "private": true,
   "scripts": {
-    "android": "react-native run-android",
+    "android": "react-native run-android --port=8082",
     "ios": "react-native run-ios",
     "ios:clear-prebuild-caches": "rm -rf $HOME/Library/Caches/ReactNative",
     "lint": "eslint .",
-    "start": "react-native start",
+    "start": "react-native start --port=8082",
+    "build": "cd android && ./gradlew assembleRelease",
+    "apk": "cd ./android/app/build/outputs/apk/release && open . ",
     "test": "jest"
   },
   "dependencies": {
@@ -38,5 +40,13 @@
   },
   "engines": {
     "node": ">= 22.11.0"
+  },
+  "codegenConfig": {
+    "name": "LocalPeerCallSpec",
+    "type": "all",
+    "jsSrcsDir": "./src/specs",
+    "android": {
+      "javaPackageName": "com.assignmentapp.p2p"
+    }
   }
 }
