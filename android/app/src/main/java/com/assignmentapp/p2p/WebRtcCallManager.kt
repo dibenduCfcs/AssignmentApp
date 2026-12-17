@@ -22,7 +22,9 @@ import org.webrtc.MediaConstraints
 import org.webrtc.MediaStream
 import org.webrtc.PeerConnection
 import org.webrtc.PeerConnectionFactory
+import org.webrtc.RtpParameters
 import org.webrtc.RtpReceiver
+import org.webrtc.RtpSender
 import org.webrtc.RtpTransceiver
 import org.webrtc.SdpObserver
 import org.webrtc.SessionDescription
@@ -48,7 +50,8 @@ class WebRtcCallManager(
   companion object {
     private const val VIDEO_WIDTH = 1280
     private const val VIDEO_HEIGHT = 720
-    private const val VIDEO_FPS = 30
+    private const val VIDEO_FPS = 60
+    private const val VIDEO_MAX_BITRATE_BPS = 4_000_000
     private val factoryInitialized = AtomicBoolean(false)
 
     private fun ensureFactoryInitialized(context: Context) {
@@ -330,7 +333,34 @@ class WebRtcCallManager(
 
     val streamIds = listOf("local_p2p_stream")
     localAudioTrack?.let { pc.addTrack(it, streamIds) }
-    localVideoTrack?.let { pc.addTrack(it, streamIds) }
+    localVideoTrack?.let { track ->
+      val videoSender = pc.addTrack(track, streamIds)
+      configureVideoSenderParameters(videoSender)
+    }
+  }
+
+  private fun configureVideoSenderParameters(sender: RtpSender?) {
+    if (sender == null) return
+    val parameters = sender.parameters ?: return
+    var updated = false
+    for (encoding in parameters.encodings) {
+      if (encoding.maxFramerate != VIDEO_FPS) {
+        encoding.maxFramerate = VIDEO_FPS
+        updated = true
+      }
+      val currentMaxBitrate = encoding.maxBitrateBps
+      if (currentMaxBitrate == null || currentMaxBitrate < VIDEO_MAX_BITRATE_BPS) {
+        encoding.maxBitrateBps = VIDEO_MAX_BITRATE_BPS
+        updated = true
+      }
+    }
+    if (parameters.degradationPreference != RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE) {
+      parameters.degradationPreference = RtpParameters.DegradationPreference.MAINTAIN_FRAMERATE
+      updated = true
+    }
+    if (updated) {
+      sender.parameters = parameters
+    }
   }
 
   private fun createOfferInternal() {
